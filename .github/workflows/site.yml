@@ -1,0 +1,37 @@
+# Puts the site online, and once a day refreshes the six satellites first.
+name: Site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: site
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.online.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Refresh the satellites
+        continue-on-error: true # the site stays up with the older list
+        run: node satellites.mjs site/data/sats.json
+      - name: Keep the new list
+        continue-on-error: true
+        run: |
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am 'Refresh the satellites' && git push
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: online
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M83 · Not Another Space App</title>
+<meta name="description" content="A spiral galaxy that we see almost face on. See 8 real photos, placed where it is in space.">
+<link rel="canonical" href="https://brarjun.github.io/not-another-space-app/m83/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Not Another Space App"><meta property="og:title" content="M83 · Not Another Space App"><meta property="og:description" content="A spiral galaxy that we see almost face on. See 8 real photos, placed where it is in space."><meta property="og:url" content="https://brarjun.github.io/not-another-space-app/m83/"><meta property="og:image" content="https://brarjun.github.io/not-another-space-app/share/m83.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="M83 · Not Another Space App"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b0710">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+</head><body>
+<nav aria-label="Skip the map"><a class="skip" href="../photos/">See every photo on a plain page</a></nav>
+<noscript><p style="position:fixed;z-index:9;top:80px;left:16px;right:16px;padding:16px;background:#fff;color:#17101c">The 3D map needs JavaScript. <a style="color:inherit" href="../photos/">See every photo on a plain page</a> instead.</p></noscript>
+<section aria-label="Map">
+<canvas id="map" tabindex="0" aria-label="3D map of space, from the Sun to distant galaxies. Use the left and right arrow keys to travel."></canvas>
+<div id="labels"></div>
+</section>
+<header><button id="home">Not Another Space App</button><button id="menub" aria-haspopup="dialog">Menu</button></header>
+<main id="panel">
+<div id="tools">
+<section id="card" aria-live="polite" hidden><button id="cclose" aria-label="Close">×</button><h2 id="ch"></h2><p id="ck"></p><p id="cf"></p></section>
+<div id="bar" hidden><span id="rate"></span><button id="pause">Pause</button><button id="today">Today</button></div>
+</div>
+<div id="head"><h1 id="name" tabindex="-1">The solar system</h1><p id="far"></p><p id="line"></p></div>
+<div id="strip" role="group" aria-label="Photos"></div>
+<div id="start"><button id="visit" hidden></button></div>
+<nav id="move"><button id="prev">Map</button><button id="next">Next</button></nav>
+</main>
+<p id="status" role="status">Loading the map…</p>
+<p id="say" class="sr" aria-live="polite"></p>
+<dialog id="view" aria-label="Photo"><div id="slides"></div><div id="vbar"><button id="vprev">Previous</button><span id="count" aria-live="polite"></span><button id="vnext">Next</button><button id="vclose">Close</button></div></dialog>
+<dialog id="menu" aria-labelledby="mh"><h2 id="mh">Menu</h2>
+<button id="listb">All photos</button>
+<button id="share" hidden>Share this place</button>
+<button id="dateb">Pick a date</button>
+<button id="play">Watch things move</button>
+<button id="satb" role="switch" aria-checked="true">Satellites and spacecraft <b id="sats">On</b></button>
+<button id="aboutb">About this map</button>
+<button id="test">Run the speed test</button>
+<button id="mclose">Close</button></dialog>
+<dialog id="when" aria-labelledby="wh"><h2 id="wh">Pick a date</h2>
+<label for="day">Any day from 1950 to 2099</label><input id="day" type="date" min="1950-01-01" max="2099-12-31">
+<p id="derr" role="alert"></p>
+<div class="acts"><button id="dgo">Show this day</button><button id="dclose">Close</button></div>
+<h3>Days worth seeing</h3><div id="moments"></div></dialog>
+<dialog id="list" aria-labelledby="lh"><div class="lin"><button id="lclose">Back to the map</button><h2 id="lh">All photos</h2><p id="lnote" hidden></p><div id="all"></div>
+<h3 id="about">About this map</h3>
+<ul>
+<li>Sizes and distances share one true scale. Things that would be too small to see get a dot.</li>
+<li>Planets, moons, asteroids and comets are where NASA's JPL says they are. I compared 37 of them with JPL's own positions on five days from 1969 to 2061. The planets were within 0.01 degrees, and the small moons within 3.</li>
+<li>The faint dots are 1,400 of the largest known asteroids and icy worlds, drawn far larger than they are. Smaller things are left out to keep the view calm, and so are most small moons.</li>
+<li>Six well-known satellites come from CelesTrak's public list of <span id="madeon">26 December 2026</span>. They show for dates within two weeks of it. Spacecraft farther out use JPL's paths, and future dates follow the plan.</li>
+<li>The stars and the Milky Way are in their true places. Beside a nebula or a galaxy, the sky behind it is the one we see from Earth.</li>
+<li>Nebulae and galaxies are real photos hung where each object is. Their directions come from published sky coordinates. Their distances are estimates, so they say "about". The photos aren't turned to match the sky.</li>
+<li>From far away those photos are drawn much larger than they should be, or you couldn't see them. The glow that marks our galaxy is drawn by eye.</li>
+<li>Comet tails point the right way, but their length and colour are drawn by eye.</li>
+<li>Surfaces come from spacecraft pictures, except that the Sun, Venus, Saturn, Titan, Uranus, Neptune, Eris, Psyche and the comets are painted. Parts of Pluto, Charon and Arrokoth that nobody has photographed are blank.</li>
+<li>Maps and shapes: NASA/JPL, NASA VTAD, NASA's Scientific Visualization Studio (Ernie Wright), USGS, Arizona State University, Space Science Institute, Lunar and Planetary Institute. Sky coordinates: ESA/Webb, ESA/Hubble, NASA, Chandra X-ray Center and AstroPix. Bright stars: d3-celestial by Olaf Frohn. Orbits: NASA/JPL Horizons and the Small-Body Database.</li>
+<li><a style="color:inherit" href="../credits/">Credits and licences</a>, and <a style="color:inherit" href="../photos/">every photo on a plain page</a>.</li>
+<li>This site is not affiliated with NASA, and NASA does not endorse it.</li>
+</ul></div></dialog>
+<dialog id="result" aria-labelledby="rh"><h2 id="rh"></h2><p id="rt"></p><p id="rs" role="status"></p><p id="wordsp">Then send these words in the chat: <b id="words">I've run the speed test.</b></p><div class="acts"><button id="send" hidden>Tell Claude</button><button id="again">Run it again</button><button id="rclose">Done</button></div><p id="note" role="status"></p></dialog>
+<script src="../astronomy.js"></script>
+<script type="module" src="../app.js"></script>
+</body></html>
