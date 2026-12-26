@@ -7,7 +7,7 @@ import { SMALL } from './data/orbits.js';
 import { sky, milkyWay, belts, moonDots, tails } from './layers.js';
 import { CRAFTS } from './craft.js';
 import { SATELLITES, satsFit } from './sats.js';
-import { TONE } from './data/tone.js';
+import { TONE, SHARP, RELIEF } from './data/tone.js';
 import { EXT } from './config.js';
 import { ROVERS } from './data/rovers.js';
 export const BODIES = [...SOLAR, ...DEEP], ZONES = [...NEAR, ...DEEP_ZONES];
@@ -23,9 +23,11 @@ varying vec3 vN; varying vec3 vP; varying vec3 vW; varying vec2 vUv;
 void main(){ vUv=uv; mat3 m=mat3(modelMatrix); vN=normalMatrix*normal; vN=(vec4(vN,0.)*viewMatrix).xyz; vP=m*position; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz-cameraPosition;
 gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 const GLOBE = `
-uniform sampler2D map; uniform sampler2D ringMap; uniform vec3 sun; uniform vec3 haze; uniform vec3 warm; uniform vec3 pole; uniform vec2 ring; uniform float hazy; uniform float plain;
+uniform sampler2D map; uniform sampler2D ringMap; uniform vec3 sun; uniform vec3 haze; uniform vec3 warm; uniform vec3 pole; uniform vec2 ring; uniform float hazy; uniform float plain; uniform sampler2D relief; uniform float bumpy;
 varying vec3 vN; varying vec3 vP; varying vec3 vW; varying vec2 vUv;
-void main(){ vec3 n=normalize(vN); float l=dot(n,sun); float day=mix(smoothstep(-.06,.9,l),1.,plain);
+void main(){ vec3 n=normalize(vN); float l=dot(n,sun);
+ if(bumpy>0.){ vec2 s=(texture2D(relief,vUv).rg-.502)*bumpy; vec3 e=normalize(cross(pole,n)); l=dot(normalize(n-e*s.x-cross(n,e)*s.y),sun)*smoothstep(-.12,.02,l)+min(l,0.); }
+ float day=mix(smoothstep(-.06,.9,l),1.,plain);
  if(ring.y>0.){ float d=dot(sun,pole); float t=-dot(vP,pole)/d; if(t>0.){ float q=(length(vP+sun*t)-ring.x)/(ring.y-ring.x); if(q>0.&&q<1.) day*=1.-.72*texture2D(ringMap,vec2(q,.5)).a; } }
  vec3 c=texture2D(map,vUv).rgb*warm*(day*1.18+.012);
  float rim=pow(1.-max(dot(n,normalize(-vW)),0.),3.5);
@@ -61,7 +63,7 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
   const eqj = v => { const e = Astronomy.RotateVector(E1, v); return toMap(e.x, e.y, e.z); };
   const eqDir = (x, y, z) => eqj(new Astronomy.Vector(x, y, z, Astronomy.MakeTime(date)));
   const surface = name => load(name + '.' + EXT);
-  const load = file => { let done; const p = new Promise(r => { done = r; }), t = loader.load(base + 'tex/' + file, () => { onChange(); done(true); }, undefined, () => done(false)); p.tex = t; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; pending.push(p); return t; };
+  const load = file => { let done; const p = new Promise(r => { done = r; }), t = loader.load(base + 'tex/' + file, () => { onChange(); done(true); }, undefined, () => done(false)); p.tex = t; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; pending.push(p); return t; };
   const later = p => { const q = p.then(x => { onChange(); return x; }).catch(e => { console.error(e); return null; }); pending.push(q); return q; };
   let time = Astronomy.MakeTime(date), ms = +date;
 
@@ -73,17 +75,17 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
   }
   const trace = (p, n, fn) => { const a = new Float32Array((n + 1) * 3), k = new Float32Array(n + 1), v = V(); for (let i = 0; i <= n; i++) { fn(i / n, v); v.toArray(a, i * 3); k[i] = i / n; } p.set(a, k); };
 
-  const items = {}, tail = tails(scene);
+  const items = {}, tail = tails(scene), FINE = new T.SphereGeometry(1, 224, 112), ROUND = new T.SphereGeometry(1, 64, 32);   // a smooth globe for the one you are near, a lighter one for the rest
   for (const b of SOLAR) {
     const it = items[b.id] = { ...b, pos: V(), off: null, R: (b.span || b.r * (b.shape ? 1 : 1)) * KM, pole: UP.clone(), sunDir: V(1, 0, 0), sunAU: 1, s: 1, px: 1 };
     if (b.of) it.host = items[b.of];
     const g = it.group = new T.Group(); scene.add(g);
-    const file = b.map || b.mesh, tex = b.id === 'sun' ? null : bandTexture(file ? [[0, TONE[file]], [1, TONE[file]]] : b.bands);
+    const file = b.map || b.mesh, tex = b.id === 'sun' ? null : bandTexture(b.bands || [[0, TONE[file]], [1, TONE[file]]]);
     const ringTex = b.rings ? load('rings.png') : null, ring = { x: 0, y: 0 };
-    const u = b.id === 'sun' ? { time: it.clock = { value: 0 }, plain: it.plain = { value: 0 } } : { map: { value: tex }, ringMap: { value: ringTex || tex }, plain: it.plain = { value: 0 }, sun: { value: it.sunDir }, haze: { value: new T.Color(b.haze || '#fff') }, warm: { value: new T.Color(b.warm || '#fff') }, hazy: { value: b.hazy ?? (b.haze ? b.of ? .1 : .5 : 0) }, pole: { value: it.pole }, ring: { value: ring } };
+    const u = b.id === 'sun' ? { time: it.clock = { value: 0 }, plain: it.plain = { value: 0 } } : { map: { value: tex }, ringMap: { value: ringTex || tex }, plain: it.plain = { value: 0 }, relief: { value: tex }, bumpy: { value: 0 }, sun: { value: it.sunDir }, haze: { value: new T.Color(b.haze || '#fff') }, warm: { value: new T.Color(b.warm || '#fff') }, hazy: { value: b.hazy ?? (b.haze ? b.of ? .1 : .5 : 0) }, pole: { value: it.pole }, ring: { value: ring } };
     it.ringUniform = ring;
     const mat = b.id === 'sun' ? new T.ShaderMaterial({ vertexShader: VERT.replace('varying vec3 vN;', 'varying vec3 vN; varying vec3 vO;').replace('vUv=uv;', 'vUv=uv; vO=normal;'), fragmentShader: SUN, uniforms: u }) : new T.ShaderMaterial({ vertexShader: VERT, fragmentShader: GLOBE, uniforms: u });
-    const globe = it.globe = new T.Mesh(new T.SphereGeometry(1, b.of ? 48 : 72, b.of ? 32 : 48), mat); globe.frustumCulled = false;
+    const globe = it.globe = new T.Mesh(ROUND, mat); it.u = u; it.file = file; it.first = tex; it.hazy = u.hazy?.value; globe.frustumCulled = false;
     if (b.shape) globe.scale.set(...b.shape.map(x => x * KM)); else globe.scale.set(it.R, it.R * (1 - (b.flat || 0)), it.R);
     // The real surface and shape are fetched only when someone comes close
     it.full = file ? () => {
@@ -92,7 +94,7 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
         const [n, m] = new Uint32Array(d, 0, 2), p = new Int16Array(d, 8, n * 3), t = new Int16Array(d, 8 + n * 6, n * 2), ix = new Uint16Array(d.slice(8 + n * 10, 8 + n * 10 + m * 2)), G = new T.BufferGeometry();
         G.setAttribute('position', new T.BufferAttribute(Float32Array.from(p, x => x / 32767), 3)); G.setAttribute('uv', new T.BufferAttribute(Float32Array.from(t, x => x / 16384), 2)); G.setIndex(new T.BufferAttribute(ix, 1)); G.computeVertexNormals(); return G;
       })) : null;
-      Promise.all([pending.find(p => p.tex === t), shape]).then(([ok, G]) => { if (!ok || (b.mesh && !G)) return; if (G) globe.geometry = G; u.map.value = t; onChange(); });
+      Promise.all([pending.find(p => p.tex === t), shape]).then(([ok, G]) => { if (!ok || (b.mesh && !G)) return; if (G) { it.shaped = true; globe.geometry = G; } u.map.value = it.soft = t; onChange(); });
     } : null;
     g.add(globe);
     const flatRing = (a, z, m) => { const r = new T.Mesh(new T.RingGeometry(a, z, 128, 1), m); r.rotation.x = -Math.PI / 2; r.frustumCulled = false; g.add(r); };
@@ -199,13 +201,27 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
     }
     return { S, at, ms: Math.min(a.far || b.far ? 7400 : 5600, Math.max(900, Math.abs(S) * 580)) };
   }
+  // The sharpest surface is fetched only for the world being visited, and let go when you leave
+  let sharp = null, sharpTex = [];
+  function sharpen(it) {
+    if (sharp === it) return;
+    if (sharp?.u) { sharp.u.map.value = sharp.soft || sharp.first; sharp.u.bumpy.value = 0; sharp.u.hazy.value = sharp.hazy; for (const t of sharpTex) { t.image?.close?.(); t.dispose(); } sharpTex = []; }
+    sharp = it; const small = renderer.capabilities.maxTextureSize < 4096, src = it?.peek ? it.under.map : it?.file; if (!it || (small && !it.peek)) return;
+    const side = b => createImageBitmap(b, { imageOrientation: it.mesh ? 'none' : 'flipY', colorSpaceConversion: 'none' });
+    const get = (name, put) => pending.push(fetch(base + `tex/${src}${small ? '' : '-' + name}.${EXT}`).then(r => { if (!r.ok) throw Error(it.file); return r.blob(); }).then(side).then(img => {
+      if (sharp !== it || src !== (it.peek ? it.under.map : it.file)) { img.close?.(); return; }
+      const t = new T.Texture(img); t.flipY = false; t.anisotropy = 8; if (it.mesh) t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = name === 'hd' ? T.SRGBColorSpace : ''; t.needsUpdate = true; renderer.initTexture(t); sharpTex.push(t); put(t); onChange();
+    }).catch(() => {}));                                          // without it, the first surface simply stays
+    get('hd', t => { it.u.map.value = t; if (it.peek) it.u.hazy.value = .12; }); if (!it.peek && RELIEF[it.file]) get('relief', t => { it.u.relief.value = t; it.u.bumpy.value = RELIEF[it.file]; });
+  }
+  function under(id, on) { const it = items[id]; if (!it?.under) return; if (sharp === it) sharpen(null); it.peek = on; onChange(); }
   // Fetch what a stop needs: its own surface, its planet's and its moons'
   function closer(id) { if (id === 'galaxy' || items[id]?.half) deep.wake(); for (const b of SOLAR) if (b.id === id || b.of === id || items[id]?.of === b.id) items[b.id].full?.(); }
   const now = () => ({ focus: view.focus.clone(), up: view.up.clone(), far: view.far, dir: eye(), dist: view.dist * view.zoom });
   function eye() { const d = view.dir.clone(), side = V().crossVectors(view.up, d).normalize(); const e = Math.asin(Math.max(-1, Math.min(1, d.dot(view.up)))), p = Math.max(-1.45, Math.min(1.45, e + view.pitch)) - e; return d.applyAxisAngle(side, -p).applyAxisAngle(view.up, view.yaw); }
   const seat = b => { b.far = !!b.up; b.up ||= UP.clone(); b.focus = b.focus.clone().add(b.look || V()); return b; };
   function go(id, { jump = false, t = 0 } = {}) {
-    if (id === 'kuiper' || zone(id)?.deep || items[id]?.half) deep.wake(); closer(id); const a = now(), b = seat(goal(id)); at = id;
+    if (id === 'kuiper' || zone(id)?.deep || items[id]?.half) deep.wake(); closer(id); if (sharp && sharp.id !== id) sharpen(null); for (const b of SOLAR) if (b.under && b.id !== id) items[b.id].peek = false; const a = now(), b = seat(goal(id)); at = id;
     Object.assign(view, { yaw: 0, pitch: 0, zoom: 1 });
     if (jump) { flight = null; Object.assign(view, { look: null }, b); return 0; }
     flight = { ...plan(a, b), a, b, t0: t, qa: new T.Quaternion().setFromUnitVectors(a.dir, b.dir) };
@@ -243,7 +259,7 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
       const parent = it.host ? it.off.length() : it.pos.length(); it.sep = parent / far / tan * H / 2;
       const mine = b.id === at || b.of === at || SOLAR.find(x => x.id === at)?.of === b.id || (it.host && it.host.of === at), quiet = !mine && wide < .5 && !flight;
       const want = quiet ? 1.4 : b.id === 'sun' ? 7 - 4 * (1 - show.belt) : it.host ? 2.6 : it.rings ? 6.5 : b.comet ? 1.3 : b.r > 2000 ? 4 + 2.6 * Math.min(1, b.r / 60000) : b.r > 1000 ? 2.6 : 2.1;
-      it.s = Math.max(1, want / it.px); it.px *= it.s; if (it.full && it.px > 14 && it.group.visible && !flight) it.full(); it.group.scale.setScalar(it.s); if (it.plain) it.plain.value = Math.min(b.id === 'sun' ? 1 : it.host ? .35 : .6, (it.s - 1) * .5);
+      it.s = Math.max(1, want / it.px); it.px *= it.s; if (it.full && it.px > 14 && it.group.visible && !flight) it.full(); it.group.scale.setScalar(it.s); if (!it.shaped) it.globe.geometry = it.px > 40 ? FINE : ROUND; if (b.id === at && !flight && (it.peek || (it.soft && SHARP.has(it.file)))) sharpen(it); if (it.plain) it.plain.value = Math.min(b.id === 'sun' ? 1 : it.host ? .35 : .6, (it.s - 1) * .5) || (it.peek ? .55 : 0);
       it.group.visible = b.id === 'sun' ? show.sun > .5 : at === b.id || it.sep > (it.host ? it.host.px + 5 : 9);
       if (it.ringMat || b.id === 'saturn') { const k = it.s * KM, r = it.ringMat.uniforms; it.ringUniform.x = b.rings[0] * k; it.ringUniform.y = b.rings[1] * k; r.ring.value.x = it.ringUniform.x; r.ring.value.y = it.ringUniform.y; r.body.value = it.R * it.s; }
       if (b.spin && drift) it.globe.rotation.y = t / 1000 * b.spin; if (it.clock) it.clock.value = drift ? t / 9000 : 0;
@@ -287,7 +303,7 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
   const rovers = Object.entries(ROVERS).map(([id, r]) => { const a = r.lat * RAD, o = r.lon * RAD; return { key: 'r:' + id, rover: id, name: id[0].toUpperCase() + id.slice(1), tag: true, pos: V(), up: [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)] }; });
   place3(true);
   return {
-    items, renderer, render, go, closer, spot, extras, screen, where, hidden, dots, craft, ready: () => Promise.all(pending),
+    items, renderer, render, go, under, closer, spot, extras, screen, where, hidden, dots, craft, ready: () => Promise.all(pending),
     get at() { return at; }, get flying() { return !!flight; }, get ratio() { return ratio; }, get belt() { return belt; }, get starry() { return !!stars; }, get time() { return time; }, get ms() { return ms; }, get dist() { return view.dist * view.zoom; }, get focus() { return view.focus; },
     setTime(t, all = false) { const jump = Math.abs(t - ms) > 864e5 * 3; ms = t; time = Astronomy.MakeTime(new Date(t)); place3(all || jump); },
     get satsOn() { return satsOn; }, setSats(on) { satsOn = on; if (!on && /^[es]/.test(picked?.key || '')) picked = null; onChange(); },

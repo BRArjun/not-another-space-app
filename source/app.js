@@ -18,7 +18,7 @@ const ROOT = SITE ? new URL(document.documentElement.dataset.root || './', locat
 if (SITE) { const b = el('base'); b.href = ROOT; document.head.prepend(b); }
 const address = id => ROOT + (id === 'map' ? '' : slug(id) + '/');
 const here = () => { const k = SITE ? FROM[location.href.split(/[?#]/)[0].slice(ROOT.length).replace(/\/(index\.html)?$/, '')] : location.hash.slice(1); return ROUTE.includes(k) ? k : 'map'; };
-let map = null, at = 'map', labels = {}, pool = [], testing = null, dpr = Math.min(devicePixelRatio || 1, 2), dirty = 3, lastTouch = 0;
+let map = null, at = 'map', labels = {}, pool = [], testing = null, dpr = Math.min(devicePixelRatio || 1, innerWidth < 820 ? 3 : 2), dirty = 3, lastTouch = 0;
 
 // Photos
 function thumb(id, i, open) {
@@ -118,11 +118,17 @@ function fill(all = true) {
   $('name').textContent = b?.name || z?.name || 'The solar system';
   $('far').textContent = b && it ? farText(b, it) : ''; $('far').hidden = !b;
   $('line').textContent = b?.line || z?.line || `${TOTAL} real photos, each at the place it shows.`;
-  $('rovers').hidden = at !== 'mars';
+  $('rovers').hidden = at !== 'mars'; showUnder(b, it);
   $('visit').hidden = !b?.comet || !map; if (b?.comet) { const near = it && it.sunAU < 4; $('visit').textContent = near ? 'Back to today' : `See it near the Sun in ${b.visit.slice(0, 4)}`; $('visit').onclick = () => setDay(near ? null : Date.parse(b.visit + 'T12:00Z')); }
   $('prev').hidden = i < 0; $('prev').textContent = i > 0 ? short(ROUTE[i - 1]) : 'Whole map'; $('next').textContent = i < 0 ? 'Start at the Sun' : i < ROUTE.length - 1 ? short(ROUTE[i + 1]) : 'Whole map';
   if (!all) return;
   $('strip').replaceChildren(...(at === 'map' ? ZONES.map(q => chip(q.id)) : z ? BODIES.filter(x => x.zone === at).map(x => chip(x.id)) : shots(at).map((_, k) => thumb(at, k, () => openPhoto(at, k))))); $('strip').scrollLeft = 0; $('strip').setAttribute('aria-label', at === 'map' ? 'Zones' : z ? 'Places here' : `Photos of ${b.name}`);
+}
+// Some worlds hide their ground under cloud: one tap swaps the clouds for a radar map
+function showUnder(b, it) {
+  const u = map && b?.under, on = !!(u && it.peek), k = $('under'); k.hidden = !u; if (!u) return;
+  k.textContent = on ? u.back : u.ask; k.onclick = () => { map.under(at, !on); fill(false); layout(); dirty = 3; $('say').textContent = on ? b.line : u.line; };
+  if (on) $('line').textContent = u.line;
 }
 const short = id => BODY[id]?.short || NAME[id];
 // Tell screen readers where the flight is going, and get the next stop ready
@@ -244,7 +250,7 @@ async function speed() {
   const { d, stopped } = testing; testing = null; $('panel').inert = false; $('status').textContent = ''; at = 'map'; fill(); layout();
   if (stopped || d.length < 60) { map.go('map', { jump: true }); say('The test stopped early', 'Keep this page in front until it finishes, about half a minute.', ''); return; }
   const s = [...d].sort((a, b) => a - b), fps = 1000 * d.length / d.reduce((a, b) => a + b, 0), low = 1000 / s[Math.floor(s.length * .95)];
-  const dbg = map.renderer.getContext().getExtension('WEBGL_debug_renderer_info'), run = { version: 6, at: new Date().toISOString(), fps: +fps.toFixed(1), low: +low.toFixed(1), frames: d.length, over50ms: d.filter(x => x > 50).length, satellites: map.satsOn, layers: [map.belt && 'belts', map.starry && 'stars', 'calm'].filter(Boolean).join(), ratio: dpr, w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 200), gpu: dbg ? String(map.renderer.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)).slice(0, 120) : '' };
+  const dbg = map.renderer.getContext().getExtension('WEBGL_debug_renderer_info'), run = { version: 7, at: new Date().toISOString(), fps: +fps.toFixed(1), low: +low.toFixed(1), frames: d.length, over50ms: d.filter(x => x > 50).length, satellites: map.satsOn, layers: [map.belt && 'belts', map.starry && 'stars', 'calm'].filter(Boolean).join(), ratio: dpr, w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 200), gpu: dbg ? String(map.renderer.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)).slice(0, 120) : '' };
   say(Math.round(fps) + ' frames a second', `The target is 30. In the slowest moments it dropped to about ${Math.round(low)}.`, SITE ? 'Nothing is saved or sent.' : 'Saving the result…');
   if (SITE) return;
   try { if (!store) throw 0; await store.doc('runs/' + Date.now()).set(run); $('rs').textContent = 'The result is saved with this page, with your browser, screen size and graphics chip.'; }
