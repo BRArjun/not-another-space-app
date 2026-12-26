@@ -2,9 +2,9 @@
 <html lang="en" data-root="./"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Not Another Space App</title>
-<meta name="description" content="Fly from the Sun to distant galaxies on one true scale, and see 318 real photos, each at the place it shows.">
+<meta name="description" content="Fly from the Sun to distant galaxies on one true scale, and see 328 real photos, each at the place it shows.">
 <link rel="canonical" href="https://brarjun.github.io/not-another-space-app/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Not Another Space App"><meta property="og:title" content="Not Another Space App"><meta property="og:description" content="Fly from the Sun to distant galaxies on one true scale, and see 318 real photos, each at the place it shows."><meta property="og:url" content="https://brarjun.github.io/not-another-space-app/"><meta property="og:image" content="https://brarjun.github.io/not-another-space-app/share/home.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Not Another Space App"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Not Another Space App"><meta property="og:title" content="Not Another Space App"><meta property="og:description" content="Fly from the Sun to distant galaxies on one true scale, and see 328 real photos, each at the place it shows."><meta property="og:url" content="https://brarjun.github.io/not-another-space-app/"><meta property="og:image" content="https://brarjun.github.io/not-another-space-app/share/home.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Not Another Space App"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0710">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
@@ -23,11 +23,15 @@
 </div>
 <div id="head"><h1 id="name" tabindex="-1">The solar system</h1><p id="far"></p><p id="line"></p></div>
 <div id="strip" role="group" aria-label="Photos"></div>
-<div id="start"><button id="visit" hidden></button></div>
+<div id="start"><button id="visit" hidden></button><button id="rovers" aria-haspopup="dialog" hidden>See where the rovers stood</button></div>
 <nav id="move"><button id="prev">Map</button><button id="next">Next</button></nav>
 </main>
 <p id="status" role="status">Loading the map…</p>
 <p id="say" class="sr" aria-live="polite"></p>
+<dialog id="rover" aria-labelledby="roh"><div class="lin"><button id="rclose2">Back to Mars</button><h2 id="roh">Where the rovers stood</h2>
+<p>Each pin is where the rover stood on the day it took the photo. It isn't the thing in the picture, which can be far away.</p>
+<div class="acts" role="group" aria-label="Rover"><button id="r-curiosity">Curiosity</button><button id="r-perseverance">Perseverance</button></div>
+<p id="rline"></p><div id="rmap"></div><div id="rlist"></div></div></dialog>
 <dialog id="view" aria-label="Photo"><div id="slides"></div><div id="vbar"><button id="vprev">Previous</button><span id="count" aria-live="polite"></span><button id="vnext">Next</button><button id="vclose">Close</button></div></dialog>
 <dialog id="menu" aria-labelledby="mh"><h2 id="mh">Menu</h2>
 <button id="listb">All photos</button>
@@ -53,6 +57,7 @@
 <li>The stars and the Milky Way are in their true places. Beside a nebula or a galaxy, the sky behind it is the one we see from Earth.</li>
 <li>Nebulae and galaxies are real photos hung where each object is. Their directions come from published sky coordinates. Their distances are estimates, so they say "about". The photos aren't turned to match the sky.</li>
 <li>From far away those photos are drawn much larger than they should be, or you couldn't see them. The glow that marks our galaxy is drawn by eye.</li>
+<li>Rover pins come from NASA's own record of each rover's stops. If the rover drove on the day of a photo, the pin is where that drive ended. Rover photos with no stated day have no pin.</li>
 <li>Comet tails point the right way, but their length and colour are drawn by eye.</li>
 <li>Surfaces come from spacecraft pictures, except that the Sun, Venus, Saturn, Titan, Uranus, Neptune, Eris, Psyche and the comets are painted. Parts of Pluto, Charon and Arrokoth that nobody has photographed are blank.</li>
 <li>Maps and shapes: NASA/JPL, NASA VTAD, NASA's Scientific Visualization Studio (Ernie Wright), USGS, Arizona State University, Space Science Institute, Lunar and Planetary Institute. Sky coordinates: ESA/Webb, ESA/Hubble, NASA, Chandra X-ray Center and AstroPix. Bright stars: d3-celestial by Olaf Frohn. Orbits: NASA/JPL Horizons and the Small-Body Database.</li>

@@ -2,6 +2,7 @@ import { createMap, BODIES, ZONES, KM } from './scene.js';
 import { PHOTOS } from './photos.js';
 import { SITE, EXT, SLUG } from './config.js';
 import { refresh, made } from './sats.js';
+import { ROVERS } from './data/rovers.js';
 
 const $ = id => document.getElementById(id);
 const el = (t, p = {}) => Object.assign(document.createElement(t), p);
@@ -26,11 +27,12 @@ function thumb(id, i, open) {
   b.onclick = open; return b;
 }
 let shown = [], back = null;
-function openPhoto(id, i) {
-  back = document.activeElement; shown = shots(id);
+function openPhoto(id, i) { openShots(shots(id), i); }
+function openShots(list, i) {
+  back = document.activeElement; shown = list;
   $('slides').replaceChildren(...shown.map(p => {
     const s = el('div', { className: 'sl' }), img = el('img', { alt: p.title + '. ' + p.caption, loading: 'lazy', src: `${ROOT}img/${p.n}.${EXT}` }), t = el('div');
-    t.append(el('h2', { textContent: p.title }), el('p', { textContent: [p.date, p.caption].filter(Boolean).join('. ') }), el('p', { className: 'cr', textContent: 'Credit: ' + p.credit + (p.lic ? `. ${p.lic}` : '') }), el('a', { href: p.page, target: '_blank', rel: 'noopener', textContent: 'See it at its source' }));
+    t.append(el('h2', { textContent: p.title }), el('p', { textContent: [p.date, p.caption].filter(Boolean).join('. ') }), ...(DAYS[p.id] ? [el('p', { textContent: DAYS[p.id] })] : []), el('p', { className: 'cr', textContent: 'Credit: ' + p.credit + (p.lic ? `. ${p.lic}` : '') }), el('a', { href: p.page, target: '_blank', rel: 'noopener', textContent: 'See it at its source' }));
     s.append(img, t); return s;
   }));
   $('view').showModal(); slide(i, 'instant'); count(i);
@@ -42,6 +44,36 @@ $('slides').onscroll = () => count();
 $('vprev').onclick = () => slide(cur() - 1); $('vnext').onclick = () => slide(cur() + 1); $('vclose').onclick = () => $('view').close();
 $('view').onkeydown = e => { if (e.key === 'ArrowRight') { e.preventDefault(); slide(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); slide(cur() - 1); } };
 $('view').onclose = () => { $('slides').replaceChildren(); back?.focus?.(); dirty = 3; };
+
+// Where the rovers stood. Each pin is NASA's record of the rover's place on the photo's Martian day.
+const SHOT = Object.fromEntries(Object.values(PHOTOS).flat().map(p => [p.id, p])), DAYS = {}, SPOT = {}, CAP = r => r[0].toUpperCase() + r.slice(1), num = n => n.toLocaleString('en');
+for (const [r, d] of Object.entries(ROVERS)) { SPOT[r] = d.pins.filter(q => SHOT[q[0]]); for (const [id, sol] of SPOT[r]) DAYS[id] = `${CAP(r)} took it on its Martian day ${num(sol)}.`; }
+let rover = 'curiosity';
+const svg = (t, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; return e; };
+function track(r) {
+  const d = ROVERS[r], pins = SPOT[r], xs = d.path.map(p => p[0]), ys = d.path.map(p => p[1]), W = Math.max(280, Math.min(720, ($('rmap').clientWidth || 358))), pad = 30;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), k = Math.min((W - pad * 2) / (x1 - x0), 400 / (y1 - y0)), H = Math.round((y1 - y0) * k + pad * 2 + 34), left = (W - (x1 - x0) * k) / 2;
+  const at = (x, y) => [left + (x - x0) * k, pad + (y1 - y) * k], s = svg('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'group', 'aria-label': `${CAP(r)}'s path, north up` });
+  s.append(svg('path', { d: 'M' + d.path.map(p => at(...p).map(v => v.toFixed(1)).join()).join('L'), class: 'way' }));
+  // Pins that would touch share one marker
+  const sets = []; pins.forEach(([id, sol, x, y], i) => { const p = at(x, y), g = sets.find(q => Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < 30); if (g) g.n.push(i); else sets.push({ p, n: [i] }); });
+  for (const { p, n } of sets) {
+    const t = n.length > 1 ? (n[n.length - 1] - n[0] === n.length - 1 ? `${n[0] + 1}–${n[n.length - 1] + 1}` : n.map(i => i + 1).join(', ')) : `${n[0] + 1}`, w = Math.max(26, 12 + t.length * 8.5), b = svg('g', { class: 'pin', tabindex: 0, role: 'button', 'aria-label': n.length > 1 ? `Photos ${t}` : `Photo ${t}, ${SHOT[pins[n[0]][0]].title}` });
+    b.append(svg('rect', { x: p[0] - Math.max(22, w / 2), y: p[1] - 22, width: Math.max(44, w), height: 44, fill: 'transparent' }), svg('rect', { x: p[0] - w / 2, y: p[1] - 13, width: w, height: 26, rx: 13 }), svg('text', { x: p[0], y: p[1] + 5, 'text-anchor': 'middle' }, t));
+    const go = () => openShots(pins.map(q => SHOT[q[0]]), n[0]); b.onclick = go; b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; s.append(b);
+  }
+  const bar = [5000, 2000, 1000].find(m => m * k < W * .4) || 500, by = H - 12; s.append(svg('path', { d: `M16 ${by - 6}V${by}H${(16 + bar * k).toFixed(1)}V${by - 6}`, class: 'bar' }), svg('text', { x: 24 + bar * k, y: by + 1, class: 'small' }, `${bar / 1000} km`), svg('text', { x: W - 16, y: by + 1, 'text-anchor': 'end', class: 'small' }, 'North is up'));
+  return s;
+}
+function openRover(r) {
+  rover = r; const d = ROVERS[r], pins = SPOT[r]; if (!$('rover').open) $('rover').showModal();
+  for (const q of ['curiosity', 'perseverance']) $('r-' + q).setAttribute('aria-pressed', q === r);
+  $('rmap').replaceChildren(track(r)); $('rline').textContent = `${{ curiosity: 'Gale Crater', perseverance: 'Jezero Crater' }[r]}. The line is its drive of ${d.km} km up to Martian day ${num(d.last)}.`;
+  $('rlist').replaceChildren(...pins.map(([id, sol], i) => { const p = SHOT[id], b = el('button', { className: 'row' }), t = el('span'); t.append(el('b', { textContent: `${i + 1}. ${p.title}` }), [`Martian day ${num(sol)}`, p.date].filter(Boolean).join(', ')); const n = Object.entries(PHOTOS).find(([, l]) => l.includes(p)), th = thumb(n[0], n[1].indexOf(p)), im = el('span', { className: 'rth' }); im.style.cssText = th.style.cssText; b.append(im, t); b.onclick = () => openShots(pins.map(q => SHOT[q[0]]), i); return b; }));
+  $('rover').scrollTop = 0;
+}
+for (const q of ['curiosity', 'perseverance']) $('r-' + q).onclick = () => openRover(q);
+$('rclose2').onclick = () => $('rover').close(); $('rover').onclose = () => { dirty = 3; }; $('rovers').onclick = () => openRover(rover);
 
 let listed = false;
 function openList(note) {
@@ -86,6 +118,7 @@ function fill(all = true) {
   $('name').textContent = b?.name || z?.name || 'The solar system';
   $('far').textContent = b && it ? farText(b, it) : ''; $('far').hidden = !b;
   $('line').textContent = b?.line || z?.line || `${TOTAL} real photos, each at the place it shows.`;
+  $('rovers').hidden = at !== 'mars';
   $('visit').hidden = !b?.comet || !map; if (b?.comet) { const near = it && it.sunAU < 4; $('visit').textContent = near ? 'Back to today' : `See it near the Sun in ${b.visit.slice(0, 4)}`; $('visit').onclick = () => setDay(near ? null : Date.parse(b.visit + 'T12:00Z')); }
   $('prev').hidden = i < 0; $('prev').textContent = i > 0 ? short(ROUTE[i - 1]) : 'Whole map'; $('next').textContent = i < 0 ? 'Start at the Sun' : i < ROUTE.length - 1 ? short(ROUTE[i + 1]) : 'Whole map';
   if (!all) return;
@@ -128,7 +161,7 @@ function describe(x) {
   if (x.key[0] === 's') return [x.name, `${d > 5e8 ? (d / 1e9).toFixed(1) + ' billion km' : big(d) + ' km'} from ${x.near ? P[x.near].name : 'the Sun'}`, x.line];
   return [x.name, `Moon of ${P[x.host].name}`, `About ${big(x.r * 2)} km wide. It has no photos here yet.`];
 }
-function openCard(x) { if (x.go) { travel(x.go); return; } map.pick(x); const [h, k, f] = describe(x); $('ch').textContent = h; $('ck').textContent = k; $('cf').textContent = f; $('card').hidden = false; cardAt = performance.now(); dirty = 3; }
+function openCard(x) { if (x.rover) { openRover(x.rover); return; } if (x.go) { travel(x.go); return; } map.pick(x); const [h, k, f] = describe(x); $('ch').textContent = h; $('ck').textContent = k; $('cf').textContent = f; $('card').hidden = false; cardAt = performance.now(); dirty = 3; }
 
 // Touch: drag turns the view, pinch zooms, a tap picks the nearest thing. A sideways swipe on the panel moves on.
 const pts = new Map(); let moved = 0, gap = 0;
@@ -153,7 +186,7 @@ c.onwheel = e => { e.preventDefault(); map?.zoom(1 + Math.max(-60, Math.min(60, 
 let sx = null; $('head').onpointerdown = e => { sx = e.clientX; }; $('head').onpointerup = e => { if (sx !== null && Math.abs(e.clientX - sx) > 50) hop(e.clientX < sx ? 1 : -1); sx = null; };
 
 // Drawing
-let covered = '';
+let covered = ''; const pinEls = [0, 1].map(() => { const e = el('i', { className: 'dot', hidden: true }); $('labels').append(e); return e; });
 function layout(force = true) {
   if (!map) return; const r = $('panel').getBoundingClientRect(), wide = innerWidth >= 820, pad = wide ? { left: r.width, bottom: 0 } : { left: 0, bottom: r.height }, k = [innerWidth, innerHeight, pad.left, Math.round(pad.bottom), dpr].join();
   if (!force && k === covered) return; covered = k; map.size(innerWidth, innerHeight, pad, dpr); dirty = 3;
@@ -175,6 +208,7 @@ function tags() {
     if (L.hidden === ok) L.hidden = !ok;
   }
   for (const x of things) if (!x.go) name(x);
+  let k = 0; for (const x of things) if (x.rover) { const w = map.where(x), s = map.hidden(w) ? null : map.screen(w), e = pinEls[k++]; e.hidden = !s; if (s) e.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`; } for (; k < 2; k++) pinEls[k].hidden = true;
   for (; n < pool.length; n++) if (!pool[n].hidden) pool[n].hidden = true;
 }
 let last = 0, slow = 0, skip = false, lastFill = 0;

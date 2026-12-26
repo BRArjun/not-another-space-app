@@ -9,6 +9,7 @@ import { CRAFTS } from './craft.js';
 import { SATELLITES, satsFit } from './sats.js';
 import { TONE } from './data/tone.js';
 import { EXT } from './config.js';
+import { ROVERS } from './data/rovers.js';
 export const BODIES = [...SOLAR, ...DEEP], ZONES = [...NEAR, ...DEEP_ZONES];
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
@@ -267,6 +268,7 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
   }
   // A thing you can tap: a body, a small moon, a named asteroid, a comet, a spacecraft or a satellite
   function where(x) {
+    if (x.rover) return x.pos.set(x.up[0], x.up[1], x.up[2]).applyQuaternion(items.mars.group.quaternion).multiplyScalar(items.mars.R).add(items.mars.pos);
     const k = x.key; if (k[0] === 'm') { const h = x.host, l = dots[h]; return l.points.visible && x.pos ? V().copy(x.pos).add(items[h].pos) : null; }
     return x.show ? x.pos : null;
   }
@@ -278,8 +280,11 @@ export function createMap({ canvas, gl, Astronomy, date = new Date(), base = './
   function extras() {                                            // everything else that can carry a name right now
     const out = [];
     for (const [h, l] of Object.entries(dots)) if (l.points.visible) for (const m of l.list) if (m.pos) { const s = m.pos.length() / cam.position.distanceTo(items[h].group.position) / tan * H / 2; if (s > items[h].px * 1.15 + 6 && s < H * 3) out.push(m); }
+    if (at === 'mars' && !flight) out.push(...rovers);
     if (satsOn) out.push(...craft.filter(c => c.show)); out.push(...deep.marks.filter(m => m.show)); return out;
   }
+  // The two rovers, at the middle of their drives. Longitude runs east, and the map's x axis points at longitude 0.
+  const rovers = Object.entries(ROVERS).map(([id, r]) => { const a = r.lat * RAD, o = r.lon * RAD; return { key: 'r:' + id, rover: id, name: id[0].toUpperCase() + id.slice(1), tag: true, pos: V(), up: [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o)] }; });
   place3(true);
   return {
     items, renderer, render, go, closer, spot, extras, screen, where, hidden, dots, craft, ready: () => Promise.all(pending),
